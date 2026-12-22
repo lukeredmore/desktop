@@ -7,6 +7,7 @@ EXTRA_PP_COMPONENTS += [
 ]
 
 DIRS += [
+    "applescript",
     "boosts",
     "common",
     "compact-mode",
