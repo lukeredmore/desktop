@@ -281,14 +281,39 @@ class nsZenViewSplitter extends nsZenDOMOperatedFeature {
         this.#dispatchItemEvent("ZenTabRemovedFromSplit", tab);
       }
 
-      const node = this.getSplitNodeFromTab(tab);
-      const toUpdate = this.removeNode(node);
-      this.applyGridLayout(toUpdate);
+      const node =
+        this.getSplitNodeFromTab(tab) ||
+        this.#findSplitNodeInTree(group.layoutTree, tab);
+      if (node) {
+        const toUpdate = this.removeNode(node);
+        this._tabToSplitNode.delete(tab);
+        if (!dontRebuildGrid && groupIndex === this.currentView) {
+          this.applyGridLayout(toUpdate);
+        } else {
+          this.#updateSplitGroupOrientation(group);
+        }
+      }
       // Select next tab if the removed tab was selected
       if (gBrowser.selectedTab === tab) {
         gBrowser.selectedTab = group.tabs[0];
       }
     }
+  }
+
+  #findSplitNodeInTree(node, tab) {
+    if (!node) {
+      return null;
+    }
+    if (!node.children) {
+      return node.tab === tab ? node : null;
+    }
+    for (const child of node.children) {
+      const found = this.#findSplitNodeInTree(child, tab);
+      if (found) {
+        return found;
+      }
+    }
+    return null;
   }
 
   #getDragImageForSplit(tab) {
