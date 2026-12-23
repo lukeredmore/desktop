@@ -74,10 +74,13 @@ function browserWindows() {
  * @returns {any[]}
  */
 function tabsOf(win, spaceId = "") {
-  if (!win?.gBrowser?.tabs) {
+  const rawTabs = workspacesAvailable(win)
+    ? win.gZenWorkspaces.allStoredTabs
+    : win?.gBrowser?.tabs;
+  if (!rawTabs) {
     return [];
   }
-  const tabs = win.gBrowser.tabs.filter(
+  const tabs = rawTabs.filter(
     (/** @type {any} */ tab) => !tab.hasAttribute("zen-empty-tab")
   );
   if (!spaceId) {
@@ -307,15 +310,24 @@ export class ZenAppleScriptDelegate {
       if (anchor) {
         const allTabs = win.gBrowser.tabs;
         let targetIndex = allTabs.indexOf(anchor);
-        if (clamped >= withoutNew.length) {
-          targetIndex += 1;
-        }
-        const currentIndex = allTabs.indexOf(tab);
-        if (currentIndex >= 0 && currentIndex < targetIndex) {
-          targetIndex -= 1;
-        }
         if (targetIndex >= 0) {
-          win.gBrowser.moveTabTo(tab, { tabIndex: targetIndex });
+          if (clamped >= withoutNew.length) {
+            targetIndex += 1;
+          }
+          const currentIndex = allTabs.indexOf(tab);
+          if (currentIndex >= 0 && currentIndex < targetIndex) {
+            targetIndex -= 1;
+          }
+          if (targetIndex >= 0) {
+            win.gBrowser.moveTabTo(tab, { tabIndex: targetIndex });
+          }
+        } else if (anchor.parentNode && anchor.parentNode === tab.parentNode) {
+          win.gBrowser.zenHandleTabMove(tab, () => {
+            anchor.parentNode.insertBefore(
+              tab,
+              clamped < withoutNew.length ? anchor : anchor.nextSibling
+            );
+          });
         }
       }
     }

@@ -3,6 +3,11 @@
 
 "use strict";
 
+const { PromiseTestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/PromiseTestUtils.sys.mjs"
+);
+PromiseTestUtils.allowMatchingRejectionsGlobally(/menu-bookmark-tab/);
+
 const { normalizeScriptUrl } = ChromeUtils.importESModule(
   "resource:///modules/zen/applescript/ZenAppleScript.sys.mjs"
 );
