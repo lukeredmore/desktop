@@ -136,6 +136,10 @@ function arcSpaceIcon(space) {
   return undefined;
 }
 
+function arcSplitGridType(splitView) {
+  return splitView?.layoutOrientation === "vertical" ? "hsep" : "vsep";
+}
+
 /**
  * @param {object} color An Arc color.
  * @returns {number[]|null} 8-bit `[r, g, b]`, or null for a missing or fully
@@ -357,7 +361,21 @@ class ZenMigrationUtilsClass {
               });
             }
           } else if (data.splitView) {
-            result.push(...convert(item.id, depth + 1));
+            const splitChildren = convert(item.id, depth + 1);
+            const splitTabs = splitChildren.filter(
+              child => child.type === "tab"
+            );
+            const others = splitChildren.filter(child => child.type !== "tab");
+            if (splitTabs.length >= 2) {
+              result.push({
+                type: "split",
+                gridType: arcSplitGridType(data.splitView),
+                items: splitTabs,
+              });
+              result.push(...others);
+            } else {
+              result.push(...splitChildren);
+            }
           }
         }
         return result;
@@ -592,7 +610,9 @@ class ZenMigrationUtilsClass {
 
   #flattenTabs(items) {
     return items.flatMap(item =>
-      item.type === "folder" ? this.#flattenTabs(item.items) : [item]
+      item.type === "folder" || item.type === "split"
+        ? this.#flattenTabs(item.items)
+        : [item]
     );
   }
 
@@ -690,6 +710,26 @@ class ZenMigrationUtilsClass {
           context
         );
         folder.collapsed = true;
+      } else if (item.type === "split") {
+        const created = [];
+        for (const child of item.items) {
+          if (budget && budget.remaining <= 0) {
+            break;
+          }
+          if (budget) {
+            budget.remaining--;
+          }
+          const tab = this.#createLazyTab(win, child, containerTabId);
+          this.#pinTabInto(win, tab, workspaceId, parentFolder);
+          created.push(tab);
+        }
+        const maxTabs = win.gZenViewSplitter?.MAX_TABS ?? 4;
+        const toSplit = created.slice(0, maxTabs);
+        if (toSplit.length >= 2 && win.gZenViewSplitter) {
+          win.gZenViewSplitter.splitTabs(toSplit, item.gridType, -1, {
+            activate: false,
+          });
+        }
       }
     }
   }

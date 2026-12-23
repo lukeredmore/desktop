@@ -54,8 +54,14 @@ add_task(async function test_parse_arc_sidebar() {
         title: "Work",
         items: [
           { type: "tab", url: "https://example.com/2", title: "Two" },
-          { type: "tab", url: "https://example.com/3", title: "Three" },
-          { type: "tab", url: "https://example.com/4", title: "Four" },
+          {
+            type: "split",
+            gridType: "vsep",
+            items: [
+              { type: "tab", url: "https://example.com/3", title: "Three" },
+              { type: "tab", url: "https://example.com/4", title: "Four" },
+            ],
+          },
           {
             type: "folder",
             title: "Nested",
@@ -66,7 +72,7 @@ add_task(async function test_parse_arc_sidebar() {
         ],
       },
     ],
-    "Pinned items keep their order, split views are flattened and internal pages are skipped"
+    "Pinned items keep their order, split views are preserved and internal pages are skipped"
   );
 
   Assert.equal(second.title, "Space 2", "Untitled spaces get a name");
@@ -239,20 +245,51 @@ add_task(async function test_apply_arc_sidebar() {
   Assert.equal(folder.label, "Work", "The folder keeps its name");
   ok(folder.collapsed, "Imported folders start collapsed");
   const folderItems = folderItemsOf(folder);
-  Assert.equal(folderItems.length, 4, "Three tabs and a subfolder");
+  Assert.equal(folderItems.length, 3, "A tab, a split group and a subfolder");
+  Assert.equal(
+    pinnedUrlOf(folderItems[0]),
+    "https://example.com/2",
+    "Folder tab keeps its order"
+  );
+  Assert.equal(
+    folderItems[0].label,
+    "Two",
+    "Folder tab shows Arc's title without loading"
+  );
+  const splitGroup = folderItems[1];
+  ok(
+    splitGroup.hasAttribute("split-view-group"),
+    "The split view became a split group"
+  );
+  ok(splitGroup.pinned, "The split group is pinned");
+  Assert.equal(splitGroup.group, folder, "The split group sits in its parent");
   Assert.deepEqual(
-    folderItems.slice(0, 3).map(pinnedUrlOf),
-    ["https://example.com/2", "https://example.com/3", "https://example.com/4"],
-    "Folder tabs keep their order"
+    splitGroup.tabs.map(pinnedUrlOf),
+    ["https://example.com/3", "https://example.com/4"],
+    "Split tabs keep their order"
   );
   Assert.deepEqual(
-    folderItems.slice(0, 3).map(tab => tab.label),
-    ["Two", "Three", "Four"],
-    "Folder tabs show Arc's titles without loading"
+    splitGroup.tabs.map(tab => tab.label),
+    ["Three", "Four"],
+    "Split tabs show Arc's titles without loading"
   );
+  ok(
+    splitGroup.tabs.every(tab => tab.hasAttribute("pending")),
+    "Imported split tabs are not loaded"
+  );
+  const splitData = gZenViewSplitter._data.find(
+    data => data.groupId === splitGroup.id
+  );
+  ok(splitData, "The split group is registered with ZenViewSplitter");
+  Assert.equal(
+    splitData.gridType,
+    "vsep",
+    "Default orientation is side-by-side"
+  );
+  Assert.equal(splitData.layoutTree.direction, "row");
   Assert.equal(firstItems[0].label, "Example", "Pinned tabs show their title");
   Assert.equal(essentials[0].label, "Calendar", "Essentials show their title");
-  const subfolder = folderItems[3];
+  const subfolder = folderItems[2];
   ok(subfolder.isZenFolder, "The nested list became a subfolder");
   Assert.equal(subfolder.label, "Nested");
   ok(subfolder.collapsed, "Imported subfolders start collapsed too");
@@ -418,4 +455,189 @@ add_task(async function test_arc_migrator_resource() {
   await cleanupImportedState(original);
   ContextualIdentityService.remove(work.containerTabId);
   await IOUtils.remove(dir, { recursive: true });
+});
+
+add_task(async function test_arc_sidebar_split_views() {
+  const original = snapshotActiveWorkspace();
+  const items = [];
+  const push = item => items.push(item.id, { childrenIds: [], ...item });
+  const tab = (id, parentID, url, title) =>
+    push({
+      id,
+      parentID,
+      title: null,
+      data: { tab: { savedURL: url, savedTitle: title } },
+    });
+
+  push({
+    id: "top-apps",
+    parentID: null,
+    data: { itemContainer: { containerType: { topApps: { _0: {} } } } },
+    childrenIds: ["fav-split"],
+  });
+  push({
+    id: "fav-split",
+    parentID: "top-apps",
+    data: { splitView: { layoutOrientation: "horizontal" } },
+    childrenIds: ["fav-a", "fav-b"],
+  });
+  tab("fav-a", "fav-split", "https://example.com/fav-a", "Fav A");
+  tab("fav-b", "fav-split", "https://example.com/fav-b", "Fav B");
+
+  push({
+    id: "pinned-1",
+    parentID: null,
+    data: { itemContainer: { containerType: { spaceItems: { _0: "s1" } } } },
+    childrenIds: ["v-split", "h-split", "one-valid"],
+  });
+  push({
+    id: "v-split",
+    parentID: "pinned-1",
+    data: { splitView: { layoutOrientation: "vertical" } },
+    childrenIds: ["v1", "v2", "v3"],
+  });
+  tab("v1", "v-split", "https://example.com/v1", "V1");
+  tab("v2", "v-split", "https://example.com/v2", "V2");
+  tab("v3", "v-split", "https://example.com/v3", "V3");
+
+  push({
+    id: "h-split",
+    parentID: "pinned-1",
+    data: { splitView: { layoutOrientation: "horizontal" } },
+    childrenIds: ["h1", "h2"],
+  });
+  tab("h1", "h-split", "https://example.com/h1", "H1");
+  tab("h2", "h-split", "https://example.com/h2", "H2");
+
+  push({
+    id: "one-valid",
+    parentID: "pinned-1",
+    data: { splitView: { layoutOrientation: "vertical" } },
+    childrenIds: ["only-web", "only-internal"],
+  });
+  tab("only-web", "one-valid", "https://example.com/only", "Only");
+  tab("only-internal", "one-valid", "arc://settings", "Settings");
+
+  push({
+    id: "pinned-2",
+    parentID: null,
+    data: { itemContainer: { containerType: { spaceItems: { _0: "s2" } } } },
+    childrenIds: ["bg-split"],
+  });
+  push({
+    id: "bg-split",
+    parentID: "pinned-2",
+    data: { splitView: { layoutOrientation: "vertical" } },
+    childrenIds: ["b1", "b2"],
+  });
+  tab("b1", "bg-split", "https://example.com/b1", "B1");
+  tab("b2", "bg-split", "https://example.com/b2", "B2");
+
+  const sidebar = {
+    version: 1,
+    sidebar: {
+      containers: [
+        { global: {} },
+        {
+          items,
+          spaces: [
+            "s1",
+            {
+              id: "s1",
+              title: "Splits",
+              profile: { default: {} },
+              customInfo: {},
+              containerIDs: ["pinned", "pinned-1"],
+            },
+            "s2",
+            {
+              id: "s2",
+              title: "Background",
+              profile: { default: {} },
+              customInfo: {},
+              containerIDs: ["pinned", "pinned-2"],
+            },
+          ],
+          topAppsContainerIDs: [{ default: {} }, "top-apps"],
+        },
+      ],
+    },
+  };
+
+  const plan = ZenMigrationUtils.parseArcSidebar(sidebar);
+  Assert.deepEqual(
+    plan.favorites.map(fav => fav.url),
+    ["https://example.com/fav-a", "https://example.com/fav-b"],
+    "Favorites split views are flattened into tabs"
+  );
+  Assert.deepEqual(
+    plan.spaces[0].items.map(item =>
+      item.type === "split"
+        ? { type: "split", gridType: item.gridType, count: item.items.length }
+        : { type: item.type, url: item.url }
+    ),
+    [
+      { type: "split", gridType: "hsep", count: 3 },
+      { type: "split", gridType: "vsep", count: 2 },
+      { type: "tab", url: "https://example.com/only" },
+    ],
+    "Vertical and horizontal splits keep their orientation and single-tab splits flatten"
+  );
+
+  await ZenMigrationUtils.applyArcSidebar(plan, window);
+  Assert.equal(
+    gZenWorkspaces.activeWorkspace,
+    original.uuid,
+    "Importing splits does not switch away from the active space"
+  );
+
+  const essentials = gBrowser.tabs.filter(t => t.hasAttribute("zen-essential"));
+  Assert.deepEqual(
+    essentials.map(pinnedUrlOf),
+    ["https://example.com/fav-a", "https://example.com/fav-b"],
+    "Favorites inside a split view become essentials"
+  );
+
+  const firstItems = pinnedItemsOf(original.uuid);
+  Assert.equal(firstItems.length, 3, "Two split groups and one plain tab");
+  ok(firstItems[0].hasAttribute("split-view-group"));
+  Assert.deepEqual(firstItems[0].tabs.map(pinnedUrlOf), [
+    "https://example.com/v1",
+    "https://example.com/v2",
+    "https://example.com/v3",
+  ]);
+  const vSplitData = gZenViewSplitter._data.find(
+    data => data.groupId === firstItems[0].id
+  );
+  Assert.equal(vSplitData.gridType, "hsep");
+  Assert.equal(vSplitData.layoutTree.direction, "column");
+  ok(firstItems[0].tabs.every(t => t.hasAttribute("pending")));
+
+  ok(firstItems[1].hasAttribute("split-view-group"));
+  const hSplitData = gZenViewSplitter._data.find(
+    data => data.groupId === firstItems[1].id
+  );
+  Assert.equal(hSplitData.gridType, "vsep");
+  Assert.equal(hSplitData.layoutTree.direction, "row");
+
+  ok(
+    gBrowser.isTab(firstItems[2]) &&
+      !firstItems[2].group?.hasAttribute("split-view-group")
+  );
+  Assert.equal(pinnedUrlOf(firstItems[2]), "https://example.com/only");
+
+  const bgSpace = gZenWorkspaces
+    .getWorkspaces()
+    .find(ws => ws.uuid !== original.uuid);
+  const bgItems = pinnedItemsOf(bgSpace.uuid);
+  Assert.equal(bgItems.length, 1, "Background space has one split group");
+  ok(bgItems[0].hasAttribute("split-view-group") && bgItems[0].pinned);
+  ok(bgItems[0].tabs.every(t => t.hasAttribute("pending")));
+  Assert.equal(
+    gZenViewSplitter._data.find(data => data.groupId === bgItems[0].id)
+      .gridType,
+    "hsep"
+  );
+
+  await cleanupImportedState(original);
 });
