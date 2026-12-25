@@ -52,3 +52,12 @@ diff --git a/browser/app/macbuild/Contents/Info.plist.in b/browser/app/macbuild/
  	<key>CFBundleDocumentTypes</key>
  	<array>
  		<dict>
+@@ -243,6 +287,8 @@
+ 	</array>
+ 	<key>NSAppleScriptEnabled</key>
+ 	<true/>
++	<key>OSAScriptingDefinition</key>
++	<string>Zen.sdef</string>
+ 	<key>LSApplicationCategoryType</key>
+ 	<string>public.app-category.productivity</string>
+ 	<key>LSEnvironment</key>

@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE dictionary SYSTEM "file://localhost/System/Library/DTDs/sdef.dtd">
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<dictionary title="Zen Terminology">
+  <suite name="Standard Suite" code="core" description="Common classes and commands for all applications.">
+    <command name="close" code="coreclos" description="Close a window or tab.">
+      <cocoa class="NSCloseCommand"/>
+      <access-group identifier="*"/>
+      <direct-parameter type="specifier" description="The window or tab to close."/>
+    </command>
+
+    <command name="count" code="corecnte" description="Return the number of elements of a particular class within an object.">
+      <cocoa class="NSCountCommand"/>
+      <access-group identifier="*"/>
+      <direct-parameter type="specifier" description="The objects to be counted."/>
+      <parameter name="each" code="kocl" type="type" optional="yes" description="The class of objects to be counted.">
+        <cocoa key="ObjectClass"/>
+      </parameter>
+      <result type="integer" description="The count."/>
+    </command>
+
+    <command name="delete" code="coredelo" description="Delete an object.">
+      <cocoa class="NSDeleteCommand"/>
+      <access-group identifier="*"/>
+      <direct-parameter type="specifier" description="The object to delete."/>
+    </command>
+
+    <command name="exists" code="coredoex" description="Verify that an object exists.">
+      <cocoa class="NSExistsCommand"/>
+      <access-group identifier="*"/>
+      <direct-parameter type="any" description="The object in question."/>
+      <result type="boolean" description="True if it exists, false if not."/>
+    </command>
+
+    <command name="make" code="corecrel" description="Create a new window or tab.">
+      <cocoa class="NSCreateCommand"/>
+      <access-group identifier="*"/>
+      <parameter name="new" code="kocl" type="type" description="The class of the new object.">
+        <cocoa key="ObjectClass"/>
+      </parameter>
+      <parameter name="at" code="insh" type="location specifier" optional="yes" description="The location at which to insert the object.">
+        <cocoa key="Location"/>
+      </parameter>
+      <parameter name="with properties" code="prdt" type="record" optional="yes" description="The initial values for properties of the object.">
+        <cocoa key="KeyDictionary"/>
+      </parameter>
+      <result type="specifier" description="The new object."/>
+    </command>
+
+    <command name="quit" code="aevtquit" description="Quit the application.">
+      <cocoa class="NSQuitCommand"/>
+    </command>
+
+    <class name="application" code="capp" description="The application's top-level scripting object.">
+      <cocoa class="NSApplication"/>
+      <property name="name" code="pnam" type="text" access="r" description="The name of the application.">
+        <cocoa key="name"/>
+      </property>
+      <property name="frontmost" code="pisf" type="boolean" access="r" description="Is this the active application?">
+        <cocoa key="isActive"/>
+      </property>
+      <property name="version" code="vers" type="text" access="r" description="The version number of the application.">
+        <cocoa key="version"/>
+      </property>
+      <element type="window" description="The open browser windows.">
+        <cocoa key="zenScriptWindows"/>
+      </element>
+    </class>
+  </suite>
+
+  <suite name="Zen Suite" code="ZenS" description="Classes and commands for scripting Zen Browser.">
+    <class name="window" code="cwin" plural="windows" description="A Zen browser window.">
+      <cocoa class="ZenScriptWindow"/>
+      <element type="tab" description="The tabs in the window.">
+        <cocoa key="tabs"/>
+      </element>
+      <element type="space" access="r" description="The spaces in the window.">
+        <cocoa key="spaces"/>
+      </element>
+      <property name="id" code="ID  " type="text" access="r" description="The unique identifier of the window.">
+        <cocoa key="uniqueID"/>
+      </property>
+      <property name="name" code="pnam" type="text" access="r" description="The title of the window.">
+        <synonym name="title"/>
+        <cocoa key="title"/>
+      </property>
+      <property name="index" code="pidx" type="integer" access="r" description="The index of the window, ordered front to back.">
+        <cocoa key="orderedIndex"/>
+      </property>
+      <property name="mode" code="zMod" type="text" access="rw" description="The window mode (&quot;normal&quot; or &quot;private&quot;). Settable only when creating a new window.">
+        <cocoa key="mode"/>
+      </property>
+      <property name="active tab" code="acTb" type="tab" access="r" description="The currently selected tab.">
+        <cocoa key="activeTab"/>
+      </property>
+      <property name="active tab index" code="acTi" type="integer" access="rw" description="The 1-based index of the currently selected tab.">
+        <cocoa key="activeTabIndex"/>
+      </property>
+      <property name="active space" code="acSp" type="space" access="r" description="The currently active space.">
+        <cocoa key="activeSpace"/>
+      </property>
+      <property name="visible" code="pvis" type="boolean" access="r" description="Whether the window is currently visible.">
+        <cocoa key="isVisible"/>
+      </property>
+      <property name="minimized" code="pmnd" type="boolean" access="rw" description="Whether the window is currently minimized.">
+        <cocoa key="isMiniaturized"/>
+      </property>
+      <responds-to command="close">
+        <cocoa method="handleCloseScriptCommand:"/>
+      </responds-to>
+    </class>
+
+    <class name="space" code="zSpc" plural="spaces" description="A Zen workspace inside a browser window.">
+      <cocoa class="ZenScriptSpace"/>
+      <element type="tab" description="The tabs belonging to this space.">
+        <cocoa key="tabs"/>
+      </element>
+      <property name="id" code="ID  " type="text" access="r" description="The unique identifier of the space.">
+        <cocoa key="uniqueID"/>
+      </property>
+      <property name="name" code="pnam" type="text" access="r" description="The title of the space.">
+        <synonym name="title"/>
+        <cocoa key="title"/>
+      </property>
+      <property name="active" code="zAct" type="boolean" access="r" description="Whether this space is currently active in its window.">
+        <cocoa key="isActive"/>
+      </property>
+      <responds-to command="select">
+        <cocoa method="handleSelectScriptCommand:"/>
+      </responds-to>
+    </class>
+
+    <class name="tab" code="zTab" plural="tabs" description="A tab in a Zen browser window.">
+      <cocoa class="ZenScriptTab"/>
+      <property name="id" code="ID  " type="text" access="r" description="The unique identifier of the tab.">
+        <cocoa key="uniqueID"/>
+      </property>
+      <property name="name" code="pnam" type="text" access="r" description="The title of the tab.">
+        <synonym name="title"/>
+        <cocoa key="title"/>
+      </property>
+      <property name="URL" code="URL " type="text" access="rw" description="The URL visible in the tab.">
+        <cocoa key="URL"/>
+      </property>
+      <property name="loading" code="zLod" type="boolean" access="r" description="Whether the tab is currently loading.">
+        <cocoa key="isLoading"/>
+      </property>
+      <property name="pinned" code="zPin" type="boolean" access="r" description="Whether the tab is pinned.">
+        <cocoa key="isPinned"/>
+      </property>
+      <property name="space id" code="zSid" type="text" access="r" description="The identifier of the space containing the tab.">
+        <cocoa key="spaceID"/>
+      </property>
+      <responds-to command="close">
+        <cocoa method="handleCloseScriptCommand:"/>
+      </responds-to>
+      <responds-to command="reload">
+        <cocoa method="handleReloadScriptCommand:"/>
+      </responds-to>
+      <responds-to command="select">
+        <cocoa method="handleSelectScriptCommand:"/>
+      </responds-to>
+    </class>
+
+    <command name="reload" code="ZenSrlod" description="Reload a tab.">
+      <direct-parameter type="specifier" description="The tab to reload."/>
+    </command>
+
+    <command name="select" code="ZenSslct" description="Select a tab or space.">
+      <direct-parameter type="specifier" description="The tab or space to select."/>
+    </command>
+  </suite>
+</dictionary>

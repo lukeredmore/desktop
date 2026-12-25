@@ -1,0 +1,30 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+#include "nsISupports.idl"
+
+/**
+ * Main-process delegate backing macOS Cocoa Scripting for Zen windows,
+ * spaces, and tabs.
+ */
+[scriptable, uuid(6c2ecc0d-e81f-4896-9ba1-b3554556ec6e)]
+interface nsIZenAppleScriptDelegate : nsISupports {
+  AString getWindowsJSON();
+  AString getWindowTabsJSON(in AString windowId, in AString spaceId);
+  AString getActiveTabJSON(in AString windowId);
+  AString getTabJSON(in AString windowId, in AString tabId);
+  AString getWindowSpacesJSON(in AString windowId);
+  AString getActiveSpaceJSON(in AString windowId);
+  boolean setTabURL(in AString windowId, in AString tabId, in AString url);
+  AString createTab(in AString windowId, in AString url, in AString spaceId,
+                    in long index);
+  boolean closeTab(in AString windowId, in AString tabId);
+  boolean selectTab(in AString windowId, in AString tabId);
+  boolean selectTabAtIndex(in AString windowId, in long index);
+  boolean reloadTab(in AString windowId, in AString tabId);
+  boolean selectSpace(in AString windowId, in AString spaceId);
+  AString createWindow(in boolean isPrivate);
+  boolean closeWindow(in AString windowId);
+  boolean setWindowMinimized(in AString windowId, in boolean minimized);
+};
